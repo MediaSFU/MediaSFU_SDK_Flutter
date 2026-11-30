@@ -348,10 +348,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_webrtc
-      sha256: c1d3674f61b14cbe98b60f0cce396835b1483163e644b8cd26fd3fdd55360fb9
+      sha256: b98ef03376401e54ff87fc78907b38e562b15ca8424aba589c263eddc3c1ecf9
       url: "https://pub.dev"
     source: hosted
-    version: "1.6.2+hotfix.3"
+    version: "1.6.3"
   font_awesome_flutter:
     dependency: transitive
     description:
@@ -588,17 +588,17 @@ packages:
     dependency: transitive
     description:
       name: mediasfu_mediasoup_client
-      sha256: fabcc4d534a7b54e0063165f12310869d12c88cf84cc9b62ac6d86674ee3dd69
+      sha256: ccd2516954efbbc751b01900b89dfb3b427427b5dce4f4e7a012a519179562db
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.4"
+    version: "0.1.7"
   mediasfu_sdk:
     dependency: "direct main"
     description:
       path: ".."
       relative: true
     source: path
-    version: "2.5.2"
+    version: "2.6.0"
   meta:
     dependency: transitive
     description:
@@ -771,10 +771,10 @@ packages:
     dependency: transitive
     description:
       name: sdp_transform
-      sha256: "73e412a5279a5c2de74001535208e20fff88f225c9a4571af0f7146202755e45"
+      sha256: "8bf8144bb612ff308896eb665a5045e2551038ebfbd3bc067969653dce7f1c90"
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.2"
+    version: "0.4.0"
   share_plus:
     dependency: transitive
     description:

@@ -8,6 +8,7 @@ import '../../methods/panelists_methods/focus_panelists.dart';
 import '../../methods/utils/get_modal_position.dart'
     show getModalPosition, GetModalPositionOptions;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/theme/mediasfu_typography.dart';
 import '../core/widgets/glassmorphic_container.dart';
@@ -364,8 +365,10 @@ class _ModernPanelistsModalState extends State<ModernPanelistsModal>
             right: positionData['right'],
             child: FadeTransition(
               opacity: _fadeAnimation,
-              child: ScaleTransition(
+              child: MsModalSurface(
                 scale: _scaleAnimation,
+                onDismiss: _handleClose,
+                edgeLight: false,
                 child: SizedBox(
                   width: modalWidth,
                   height: modalHeight,

@@ -10,6 +10,7 @@ import 'modern_message_panel.dart'
     show ModernMessagePanel, ModernMessagePanelOptions;
 import '../../types/types.dart' show EventType, Message;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_typography.dart';
@@ -156,8 +157,9 @@ class _ModernMessagesModalState extends State<ModernMessagesModal>
               ))['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: widget.options.onMessagesClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

@@ -8,6 +8,7 @@ import '../../methods/settings_methods/modify_settings.dart'
     show ModifySettingsOptions;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/modal_header.dart';
 import '../core/widgets/modal_footer_button.dart';
@@ -176,8 +177,9 @@ class _ModernEventSettingsModalState extends State<ModernEventSettingsModal>
               ))['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

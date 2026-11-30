@@ -10,6 +10,7 @@ import '../../components/display_components/alert_component.dart'
         AlertOverlayContext,
         AlertTapCallback;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/theme/mediasfu_typography.dart';
 import '../core/widgets/glassmorphic_container.dart';
@@ -48,7 +49,9 @@ class _ModernAlertComponentState extends State<ModernAlertComponent>
 
     _slideController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250), // Faster for toast
+      // A short spring in, shared with the React toast.
+      duration: MsMotion.emphasis + const Duration(milliseconds: 80),
+      reverseDuration: MsMotion.exit,
     );
     _fadeController = AnimationController(
       vsync: this,
@@ -57,17 +60,22 @@ class _ModernAlertComponentState extends State<ModernAlertComponent>
 
     // Slide from top-right for toast effect (horizontal offset for non-intrusive positioning)
     _slideAnim = Tween<Offset>(
-      begin: const Offset(0.5, -1.0),
+      begin: const Offset(0.12, -0.5),
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _slideController,
-      curve: Curves.easeOutCubic,
+      curve: MsMotion.spring,
+      reverseCurve: MsMotion.exitCurve,
     ));
     _fadeAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _fadeController, curve: Curves.easeOut),
     );
-    _scaleAnim = Tween<double>(begin: 0.95, end: 1.0).animate(
-      CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
+    _scaleAnim = Tween<double>(begin: 0.9, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _slideController,
+        curve: MsMotion.spring,
+        reverseCurve: MsMotion.exitCurve,
+      ),
     );
 
     if (widget.options.visible) {
@@ -140,6 +148,17 @@ class _ModernAlertComponentState extends State<ModernAlertComponent>
     final bool shouldDismiss = _invokeTap(widget.options.onOverlayTap);
     if (shouldDismiss && widget.options.overlayDismissible) {
       _dismiss();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reduced motion: the toast appears and leaves without travel.
+    if (!msMotionOn(context)) {
+      _slideController.duration = Duration.zero;
+      _slideController.reverseDuration = Duration.zero;
+      if (widget.options.visible) _slideController.value = 1;
     }
   }
 
@@ -310,6 +329,18 @@ class _ModernAlertComponentState extends State<ModernAlertComponent>
               ),
             ),
           ),
+          // How long until the toast hides itself.
+          if (options.visible && options.duration > 0)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 3,
+              child: MsTimerBar(
+                key: ValueKey('alert-timer-${options.message}-${options.duration}'),
+                duration: Duration(milliseconds: options.duration),
+                color: tintColor,
+              ),
+            ),
         ],
       ),
     );

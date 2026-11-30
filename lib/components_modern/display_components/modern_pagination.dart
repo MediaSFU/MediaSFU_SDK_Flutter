@@ -10,6 +10,8 @@ import '../core/theme/mediasfu_spacing.dart';
 import '../core/theme/mediasfu_animations.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_typography.dart';
+import '../../methods/breakout_rooms_methods/breakout_timer.dart'
+    show BreakoutCountdown, BreakoutTimer, BreakoutTimerState;
 
 typedef ModernPaginationType = Widget Function(
     {required PaginationOptions options});
@@ -365,6 +367,8 @@ class _ModernPaginationState extends State<ModernPagination>
     final isBreakoutActive =
         params.breakOutRoomStarted && !params.breakOutRoomEnded;
     bool isLocked = false;
+    // breakout-rooms-v2: the participant's own room carries the breakout countdown, so its button grows to fit it.
+    bool isOwnRoom = false;
     String label;
     String tooltip;
     IconData? icon;
@@ -380,6 +384,7 @@ class _ModernPaginationState extends State<ModernPagination>
       final isHost = params.islevel == '2';
 
       isLocked = !isUserRoom && !isHost;
+      isOwnRoom = isUserRoom;
       label = '$roomNumber';
       tooltip = isUserRoom
           ? 'Your Breakout Room ($roomNumber)'
@@ -395,6 +400,30 @@ class _ModernPaginationState extends State<ModernPagination>
       icon = null;
     }
 
+    if (!isOwnRoom) {
+      return _buildBtnBody(page, isActive, isHome, isBR, isBreakoutActive,
+          isLocked, false, label, tooltip, icon);
+    }
+    // Only a running timer widens the own room's button; otherwise it keeps the usual 48 px.
+    return ValueListenableBuilder<BreakoutTimerState>(
+      valueListenable: BreakoutTimer.notifier,
+      builder: (context, state, _) => _buildBtnBody(page, isActive, isHome,
+          isBR, isBreakoutActive, isLocked, state.endsAt != null, label,
+          tooltip, icon),
+    );
+  }
+
+  Widget _buildBtnBody(
+      int page,
+      bool isActive,
+      bool isHome,
+      bool isBR,
+      bool isBreakoutActive,
+      bool isLocked,
+      bool isOwnRoom,
+      String label,
+      String tooltip,
+      IconData? icon) {
     final isHovered = _hoverIndex == page;
 
     return Tooltip(
@@ -409,8 +438,15 @@ class _ModernPaginationState extends State<ModernPagination>
             duration: MediasfuAnimations.fast,
             curve: Curves.easeOutCubic,
             margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
-            width: isHome ? 40 : (isBR && isBreakoutActive ? 48 : 36),
+            // The own room sizes to its content (finite bounds, so the change still animates); the rest are fixed.
+            width: isOwnRoom ? null : (isHome ? 40 : (isBR && isBreakoutActive ? 48 : 36)),
             height: 36,
+            constraints: isOwnRoom
+                ? const BoxConstraints(minWidth: 48, maxWidth: 132)
+                : null,
+            padding: isOwnRoom
+                ? const EdgeInsets.symmetric(horizontal: 8)
+                : EdgeInsets.zero,
             decoration: BoxDecoration(
               gradient: isActive
                   ? MediasfuColors.brandGradient(darkMode: widget.isDarkMode)
@@ -455,11 +491,13 @@ class _ModernPaginationState extends State<ModernPagination>
                   : null,
             ),
             child: Center(
+              widthFactor: isOwnRoom ? 1 : null,
               child: _buildBtnContent(
                 isHome: isHome,
                 isBR: isBR && isBreakoutActive,
                 isActive: isActive,
                 isLocked: isLocked,
+                isOwnRoom: isOwnRoom,
                 label: label,
                 icon: icon,
               ),
@@ -475,6 +513,7 @@ class _ModernPaginationState extends State<ModernPagination>
     required bool isBR,
     required bool isActive,
     required bool isLocked,
+    bool isOwnRoom = false,
     required String label,
     IconData? icon,
   }) {
@@ -500,7 +539,7 @@ class _ModernPaginationState extends State<ModernPagination>
 
     if (isBR) {
       // Breakout room button with icon
-      return Row(
+      final row = Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -523,8 +562,28 @@ class _ModernPaginationState extends State<ModernPagination>
                   : (isActive ? activeColor : inactiveColor),
             ),
           ),
+          if (isOwnRoom)
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: BreakoutCountdown(
+                key: const Key('modernPaginationBreakoutCountdown'),
+                style: TextStyle(
+                  fontSize: MediasfuTypography.sizeCaption,
+                  fontWeight: FontWeight.w600,
+                  color: isActive ? activeColor : inactiveColor,
+                ),
+                // Red does not read on the teal active gradient; amber does.
+                warningColor: isActive
+                    ? MediasfuColors.warning
+                    : (widget.isDarkMode
+                        ? MediasfuColors.danger
+                        : MediasfuColors.dangerDark),
+              ),
+            ),
         ],
       );
+      // While the button grows to fit the countdown, the content scales down rather than overflowing.
+      return isOwnRoom ? FittedBox(fit: BoxFit.scaleDown, child: row) : row;
     }
 
     // Regular page number

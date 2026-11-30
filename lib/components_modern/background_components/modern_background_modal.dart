@@ -13,6 +13,7 @@ import '../../methods/utils/get_modal_position.dart'
     show getModalPosition, GetModalPositionOptions;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/modal_header.dart';
 import '../core/widgets/modern_pressable.dart';
@@ -380,8 +381,9 @@ class _ModernBackgroundModalState extends State<ModernBackgroundModal>
             ))['right'],
             child: FadeTransition(
               opacity: _fadeAnimation,
-              child: ScaleTransition(
+              child: MsModalSurface(
                 scale: _scaleAnimation,
+                onDismiss: _handleClose,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: BackdropFilter(

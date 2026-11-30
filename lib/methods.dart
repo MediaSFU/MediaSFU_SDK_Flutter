@@ -68,6 +68,7 @@ export 'package:mediasfu_sdk/methods/polls_methods/handle_end_poll.dart'
     show handleEndPoll;
 export 'package:mediasfu_sdk/methods/breakout_rooms_methods/breakout_room_updated.dart'
     show breakoutRoomUpdated;
+export 'package:mediasfu_sdk/methods/breakout_rooms_methods/breakout_timer.dart';
 
 export 'package:mediasfu_sdk/methods/whiteboard_methods/launch_configure_whiteboard.dart'
     show launchConfigureWhiteboard, LaunchConfigureWhiteboardOptions;

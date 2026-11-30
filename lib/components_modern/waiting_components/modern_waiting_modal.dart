@@ -10,6 +10,7 @@ import '../../methods/waiting_methods/respond_to_waiting.dart'
 import '../../types/modal_style_options.dart' show ModalRenderMode;
 import '../../types/types.dart' show WaitingRoomParticipant;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/modal_header.dart';
 import '../core/widgets/modern_pressable.dart';
@@ -153,8 +154,9 @@ class _ModernWaitingRoomModalState extends State<ModernWaitingRoomModal>
               right: positionData['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

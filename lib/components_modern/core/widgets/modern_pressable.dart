@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/mediasfu_animations.dart';
+import '../theme/mediasfu_motion.dart';
 
 /// Whether this platform has a pointer that can hover.
 ///
@@ -47,6 +48,7 @@ class ModernPressable extends StatefulWidget {
     this.behavior = HitTestBehavior.opaque,
     this.semanticLabel,
     this.isButton = true,
+    this.focusRingRadius = 12,
   });
 
   final Widget child;
@@ -71,6 +73,9 @@ class ModernPressable extends StatefulWidget {
   final String? semanticLabel;
   final bool isButton;
 
+  /// Corner radius of the keyboard focus ring.
+  final double focusRingRadius;
+
   @override
   State<ModernPressable> createState() => _ModernPressableState();
 }
@@ -78,6 +83,34 @@ class ModernPressable extends StatefulWidget {
 class _ModernPressableState extends State<ModernPressable> {
   bool _hovered = false;
   bool _pressed = false;
+  bool _focused = false;
+
+  // Focus reports include descendants, so a pressable that wraps others (a
+  // backdrop, a card) would light up whenever anything inside it has focus.
+  // The ring shows only while this node itself holds keyboard focus.
+  late final FocusNode _focusNode = FocusNode(debugLabel: 'ModernPressable');
+
+  @override
+  void initState() {
+    super.initState();
+    _focusNode.addListener(_syncFocus);
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
+    _focusNode.removeListener(_syncFocus);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onHighlightMode(FocusHighlightMode _) => _syncFocus();
+
+  void _syncFocus() {
+    final next = _focusNode.hasPrimaryFocus && msKeyboardFocus();
+    if (next != _focused && mounted) setState(() => _focused = next);
+  }
 
   bool get _interactive =>
       widget.enabled && (widget.onTap != null || widget.onLongPress != null);
@@ -138,6 +171,29 @@ class _ModernPressableState extends State<ModernPressable> {
         onEnter: (_) => _update(hovered: true),
         onExit: (_) => _update(hovered: false, pressed: false),
         child: result,
+      );
+    }
+
+    // Keyboard: focusable, Enter and Space activate, and a teal ring shows
+    // only when focus came from the keyboard.
+    if (_interactive && widget.onTap != null) {
+      result = FocusableActionDetector(
+        enabled: _interactive,
+        focusNode: _focusNode,
+        mouseCursor: widget.cursor,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              _handleTap();
+              return null;
+            },
+          ),
+        },
+        child: MsFocusRing(
+          visible: _focused,
+          radius: widget.focusRingRadius,
+          child: result,
+        ),
       );
     }
 

@@ -1392,19 +1392,51 @@ class BreakoutRoomUpdatedData {
   List<List<BreakoutParticipant>>? breakoutRooms;
   String? status;
 
+  /// Server deadline (ms since epoch) when a timer runs; the server ends the rooms itself.
+  int? endsAt;
+
+  /// The server's clock when it sent this update (corrects device clock skew).
+  int? serverNow;
+
+  /// The timer's length in seconds, as the host set it.
+  int? timerSeconds;
+
+  /// On "ended": "host" (stopped by the host) or "timer" (time ran out).
+  String? endReason;
+
+  /// Only the timer changed (extend / set / clear).
+  bool? timerOnly;
+
+  /// The host's current breakout room (-1: the main room).
+  int? hostBreakoutRoom;
+
   BreakoutRoomUpdatedData({
     this.forHost,
     this.newRoom,
     this.members,
     this.breakoutRooms,
     this.status,
+    this.endsAt,
+    this.serverNow,
+    this.timerSeconds,
+    this.endReason,
+    this.timerOnly,
+    this.hostBreakoutRoom,
   });
+
+  static int? _int(dynamic v) => v is num ? v.round() : null;
 
   // Factory constructor to create an instance from a Map
   factory BreakoutRoomUpdatedData.fromMap(Map<String, dynamic> map) {
     return BreakoutRoomUpdatedData(
       forHost: map['forHost'] as bool?,
-      newRoom: map['newRoom'] as int?,
+      newRoom: _int(map['newRoom']),
+      endsAt: _int(map['endsAt']),
+      serverNow: _int(map['serverNow']),
+      timerSeconds: _int(map['timerSeconds']),
+      endReason: map['endReason'] is String ? map['endReason'] as String : null,
+      timerOnly: map['timerOnly'] == true,
+      hostBreakoutRoom: _int(map['hostBreakoutRoom']),
       members: map['members'] != null
           ? List<Participant>.from(
               (map['members'] as List).map((x) => Participant.fromMap(x)),
@@ -1433,6 +1465,12 @@ class BreakoutRoomUpdatedData {
           ?.map((x) => x.map((y) => y.toMap()).toList())
           .toList(),
       'status': status,
+      'endsAt': endsAt,
+      'serverNow': serverNow,
+      'timerSeconds': timerSeconds,
+      'endReason': endReason,
+      'timerOnly': timerOnly,
+      'hostBreakoutRoom': hostBreakoutRoom,
     };
   }
 }

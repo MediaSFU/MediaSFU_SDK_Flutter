@@ -13,6 +13,7 @@ import '../../methods/stream_methods/switch_video_alt.dart'
     show SwitchVideoAltOptions;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/modal_header.dart';
 import '../core/widgets/section_card.dart';
@@ -137,8 +138,9 @@ class _ModernMediaSettingsModalState extends State<ModernMediaSettingsModal>
             ))['right'],
             child: FadeTransition(
               opacity: _fadeAnimation,
-              child: ScaleTransition(
+              child: MsModalSurface(
                 scale: _scaleAnimation,
+                onDismiss: _handleClose,
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: BackdropFilter(

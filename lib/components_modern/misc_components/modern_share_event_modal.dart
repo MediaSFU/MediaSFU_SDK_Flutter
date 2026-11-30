@@ -10,6 +10,7 @@ import '../../methods/utils/get_modal_position.dart'
     show getModalPosition, GetModalPositionOptions;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_typography.dart';
@@ -149,8 +150,9 @@ class _ModernShareEventModalState extends State<ModernShareEventModal>
               ))['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

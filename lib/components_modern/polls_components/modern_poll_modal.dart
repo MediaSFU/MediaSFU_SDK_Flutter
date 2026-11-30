@@ -14,6 +14,7 @@ import '../../types/types.dart'
         HandleVotePollOptions,
         Poll;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/theme/mediasfu_animations.dart';
@@ -178,8 +179,9 @@ class _ModernPollModalState extends State<ModernPollModal>
               right: positionData['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

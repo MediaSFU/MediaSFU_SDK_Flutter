@@ -3,12 +3,17 @@ import '../../types/types.dart'
     show
         BreakoutParticipant,
         BreakoutRoomUpdatedData,
+        GeneratePageContentOptions,
+        GeneratePageContentParameters,
         OnScreenChangesParameters,
         OnScreenChangesType,
         Participant,
         RePortType,
         OnScreenChangesOptions,
-        RePortOptions;
+        RePortOptions,
+        ShowAlert,
+        generatePageContent;
+import 'breakout_timer.dart' show BreakoutTimer;
 
 // Type definitions
 typedef UpdateBreakoutRooms =
@@ -22,7 +27,7 @@ typedef UpdateParticipants = void Function(List<Participant> participants);
 
 // Abstract class for parameters
 abstract class BreakoutRoomUpdatedParameters
-    implements OnScreenChangesParameters {
+    implements OnScreenChangesParameters, GeneratePageContentParameters {
   bool get breakOutRoomStarted;
   bool get breakOutRoomEnded;
   List<List<BreakoutParticipant>> get breakoutRooms;
@@ -40,6 +45,10 @@ abstract class BreakoutRoomUpdatedParameters
   UpdateMeetingDisplayType get updateMeetingDisplayType;
   UpdateParticipantsAll get updateParticipantsAll;
   UpdateParticipants get updateParticipants;
+
+  /// Keeps the display type to restore when breakouts end (state, not a local copy).
+  void Function(String) get updatePrevMeetingDisplayType;
+  ShowAlert? get showAlert;
 
   OnScreenChangesType get onScreenChanges;
   RePortType get rePort;
@@ -135,12 +144,28 @@ Future<void> breakoutRoomUpdated(BreakoutRoomUpdatedOptions options) async {
   final rePort = parameters.rePort;
 
   final data = options.data;
+  final previousMemberRoom = _roomOf(parameters.breakoutRooms, parameters.member);
+  final updatePrevMeetingDisplayType = parameters.updatePrevMeetingDisplayType;
+  final showAlert = parameters.showAlert;
+
+  // breakout-rooms-v2: the server-owned timer (countdown and the 60 s warning; the server ends the rooms).
+  void applyTimer() {
+    if (data.status == 'ended') {
+      BreakoutTimer.clear();
+      return;
+    }
+    if (data.endsAt == null && data.timerSeconds == null && data.timerOnly != true) return;
+    BreakoutTimer.set(endsAt: data.endsAt, serverNow: data.serverNow, timerSeconds: data.timerSeconds);
+    BreakoutTimer.scheduleWarning(() => showAlert?.call(
+        message: 'Returning to the main room in 60 seconds', type: 'info', duration: 6000));
+  }
 
   try {
     if (data.forHost != null && data.forHost!) {
       if (data.newRoom != null) {
         updateHostNewRoom(data.newRoom ?? -1);
       }
+      applyTimer();
       await onScreenChanges(
         OnScreenChangesOptions(
           changed: true,
@@ -148,6 +173,20 @@ Future<void> breakoutRoomUpdated(BreakoutRoomUpdatedOptions options) async {
         ),
       );
       return;
+    }
+
+    if (data.timerOnly == true) {
+      applyTimer();
+      return;
+    }
+    applyTimer();
+
+    // The server's record of the host's room (a reconnecting host gets it back).
+    if (islevel == '2' &&
+        data.hostBreakoutRoom != null &&
+        data.status != 'ended' &&
+        data.hostBreakoutRoom != parameters.hostNewRoom) {
+      updateHostNewRoom(data.hostBreakoutRoom!);
     }
 
     if (islevel == '2' && data.members != null) {
@@ -169,16 +208,19 @@ Future<void> breakoutRoomUpdated(BreakoutRoomUpdatedOptions options) async {
       updateParticipants(participants);
     }
 
-    updateBreakoutRooms(data.breakoutRooms!);
+    updateBreakoutRooms(data.breakoutRooms ?? []);
 
+    // Bug 6 (v2): only the first "started" keeps the display type (the test was inverted, so every later update
+    // overwrote it with 'all'), and it is kept in state, not a local copy.
     if (data.status == 'started' &&
-        (breakOutRoomStarted || !breakOutRoomEnded)) {
+        (!breakOutRoomStarted || breakOutRoomEnded)) {
       breakOutRoomStarted = true;
       breakOutRoomEnded = false;
       updateBreakOutRoomStarted(true);
       updateBreakOutRoomEnded(false);
 
       prevMeetingDisplayType = meetingDisplayType;
+      updatePrevMeetingDisplayType(prevMeetingDisplayType);
       if (meetingDisplayType != 'all') {
         meetingDisplayType = 'all';
         updateMeetingDisplayType('all');
@@ -191,13 +233,26 @@ Future<void> breakoutRoomUpdated(BreakoutRoomUpdatedOptions options) async {
       );
       if (islevel == '2') {
         await rePort(RePortOptions(restart: true, parameters: parameters));
+      } else {
+        await _openOwnRoomPage(parameters);
       }
     } else if (data.status == 'ended') {
       breakOutRoomEnded = true;
       updateBreakOutRoomEnded(true);
+      // A participant goes back to the main room's first page, not whichever main page is last.
+      if (islevel != '2' && parameters.currentUserPage != 0) {
+        parameters.updateCurrentUserPage(0);
+      }
 
-      if (meetingDisplayType != prevMeetingDisplayType) {
+      if (prevMeetingDisplayType.isNotEmpty &&
+          meetingDisplayType != prevMeetingDisplayType) {
         updateMeetingDisplayType(prevMeetingDisplayType);
+      }
+      if (data.endReason == 'timer') {
+        showAlert?.call(
+            message: 'Breakout rooms have ended: time is up',
+            type: 'info',
+            duration: 5000);
       }
       await onScreenChanges(
         OnScreenChangesOptions(
@@ -221,11 +276,37 @@ Future<void> breakoutRoomUpdated(BreakoutRoomUpdatedOptions options) async {
       );
       if (islevel == '2') {
         await rePort(RePortOptions(restart: true, parameters: parameters));
+      } else if (_roomOf(data.breakoutRooms ?? [], parameters.member) != previousMemberRoom) {
+        // Moved to another room while the rooms run: follow them there.
+        await _openOwnRoomPage(parameters);
       }
     }
   } catch (error) {
     if (kDebugMode) {
       debugPrint('Error in breakoutRoomUpdated: $error');
     }
+  }
+}
+
+int _roomOf(List<List<BreakoutParticipant>> rooms, String member) =>
+    rooms.indexWhere((room) => room.any((p) => p.name == member));
+
+/// Opens the participant's own breakout room page (main pages come first), as a tap on it would,
+/// or Home when they are in no room. Without this the participant stays on Home, the main room,
+/// while their room runs.
+Future<void> _openOwnRoomPage(BreakoutRoomUpdatedParameters stale) async {
+  try {
+    final parameters = stale.getUpdatedAllParams();
+    final room = _roomOf(parameters.breakoutRooms, parameters.member);
+    final page = room < 0 ? 0 : parameters.mainRoomsLength + room;
+    if (page == parameters.currentUserPage || page >= parameters.paginatedStreams.length) return;
+    await generatePageContent(GeneratePageContentOptions(
+      page: page,
+      parameters: parameters,
+      breakRoom: room,
+      inBreakRoom: room >= 0,
+    ));
+  } catch (error) {
+    if (kDebugMode) debugPrint('Error opening the breakout room page: $error');
   }
 }

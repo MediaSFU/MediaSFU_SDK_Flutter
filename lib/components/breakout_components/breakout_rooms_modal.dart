@@ -7,6 +7,9 @@ import '../../methods/utils/get_modal_position.dart'
 import '../../types/types.dart'
     show BreakoutParticipant, Participant, ShowAlert;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
+import '../../methods/breakout_rooms_methods/breakout_timer.dart'
+    show BreakoutTimer, validateBreakoutRooms;
+import 'breakout_timer_controls.dart';
 
 typedef BreakoutRoom = List<BreakoutParticipant>;
 
@@ -124,6 +127,9 @@ abstract class BreakoutRoomsModalParameters {
   void Function(bool) get updateCanStartBreakout;
   void Function(List<List<BreakoutParticipant>>) get updateBreakoutRooms;
   void Function(String) get updateMeetingDisplayType;
+
+  /// Keeps the display type to restore when breakouts end.
+  void Function(String) get updatePrevMeetingDisplayType;
 
   BreakoutRoomsModalParameters Function() get getUpdatedAllParams;
 
@@ -476,6 +482,8 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
   bool breakOutRoomEnded = false;
   bool canStartBreakout = false;
   String newParticipantAction = 'autoAssignNewRoom';
+  // breakout-rooms-v2: optional timer for a new start (0 = none).
+  int durationSeconds = 0;
 
   @override
   void initState() {
@@ -653,49 +661,42 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
     );
   }
 
-  /// Validates the breakout rooms before starting.
+  /// Validates the breakout rooms (the server's rules and reasons); an edit of running rooms may leave a room empty.
   bool validateRooms() {
-    if (breakoutRooms.isEmpty) {
+    final result = validateBreakoutRooms(
+      breakoutRooms.map((room) => room.map((p) => p.name).toList()).toList(),
+      itemPageLimit: widget.options.parameters.itemPageLimit,
+      allowEmptyRooms: breakOutRoomStarted && !breakOutRoomEnded,
+    );
+    if (!result.ok) {
       showAlert!(
-        message: 'There must be at least one room',
+        message: result.reason ?? 'Rooms validation failed',
         type: 'danger',
         duration: 3000,
       );
       return false;
     }
-
-    for (final room in breakoutRooms) {
-      if (room.isEmpty) {
-        showAlert!(
-          message: 'Rooms must not be empty',
-          type: 'danger',
-          duration: 3000,
-        );
-        return false;
-      }
-
-      final participantNames = room.map((p) => p.name).toList();
-      final uniqueNames = Set.from(participantNames);
-      if (participantNames.length != uniqueNames.length) {
-        showAlert!(
-          message: 'Duplicate participant names in a room',
-          type: 'danger',
-          duration: 3000,
-        );
-        return false;
-      }
-
-      if (room.length > widget.options.parameters.itemPageLimit) {
-        showAlert!(
-          message: 'A room exceeds the participant limit',
-          type: 'danger',
-          duration: 3000,
-        );
-        return false;
-      }
-    }
-
     return true;
+  }
+
+  /// +5 min (or any change) on the server-owned timer.
+  void handleExtendTimer(int addSeconds) {
+    widget.options.parameters.socket?.emitWithAck('updateBreakoutTimer', {
+      'roomName': widget.options.parameters.roomName,
+      'addSeconds': addSeconds,
+    }, ack: (response) {
+      if (response is Map && response['success'] == true) {
+        if (response['endsAt'] != null) {
+          BreakoutTimer.set(endsAt: response['endsAt'], serverNow: response['serverNow']);
+        }
+      } else {
+        showAlert?.call(
+          message: (response is Map ? response['reason'] as String? : null) ?? 'Could not change the timer',
+          type: 'danger',
+          duration: 3000,
+        );
+      }
+    });
   }
 
   /// Checks if breakout rooms can be started based on current assignments.
@@ -747,12 +748,13 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
       final String emitName = (breakOutRoomStarted && !breakOutRoomEnded)
           ? 'updateBreakout'
           : 'startBreakout';
-      final List<BreakoutRoom> filteredBreakoutRooms = breakoutRooms
-          .map((room) => room
-              .map((p) => BreakoutParticipant(
-                  name: p.name, breakRoom: p.breakRoom ?? -1))
-              .toList())
-          .toList();
+      // The room's own index (an unset breakRoom used to go out as -1, which the server refuses).
+      final List<BreakoutRoom> filteredBreakoutRooms = [
+        for (var i = 0; i < breakoutRooms.length; i++)
+          breakoutRooms[i]
+              .map((p) => BreakoutParticipant(name: p.name, breakRoom: i))
+              .toList()
+      ];
 
       final List<List<Map<String, dynamic>>> filteredBreakoutRoomsMap =
           filteredBreakoutRooms
@@ -763,6 +765,8 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
         'breakoutRooms': filteredBreakoutRoomsMap,
         'newParticipantAction': newParticipantAction,
         'roomName': widget.options.parameters.roomName,
+        if (emitName == 'startBreakout' && durationSeconds > 0)
+          'durationSeconds': durationSeconds,
       }, ack: (response) {
         if (response['success']) {
           showAlert!(
@@ -770,6 +774,17 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
             type: 'success',
             duration: 3000,
           );
+          if (emitName == 'startBreakout') {
+            // Bug 6 (v2): the broadcast that follows sees breakouts already started, so keep the display type here.
+            widget.options.parameters.updatePrevMeetingDisplayType(
+                widget.options.parameters.meetingDisplayType);
+            if (response['endsAt'] != null) {
+              BreakoutTimer.set(
+                  endsAt: response['endsAt'],
+                  serverNow: response['serverNow'],
+                  timerSeconds: durationSeconds);
+            }
+          }
           widget.options.parameters.updateBreakOutRoomStarted(true);
           widget.options.parameters.updateBreakOutRoomEnded(false);
           widget.options.parameters.updateMeetingDisplayType('all');
@@ -1058,6 +1073,16 @@ class _BreakoutRoomsModalState extends State<BreakoutRoomsModal> {
                   handleRemoveParticipant: handleRemoveParticipant,
                 )),
 
+                // breakout-rooms-v2: timer length before the start; time left and +5 min while running.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: BreakoutTimerControls(
+                    running: breakOutRoomStarted && !breakOutRoomEnded,
+                    durationSeconds: durationSeconds,
+                    onDurationChanged: (v) => setState(() => durationSeconds = v),
+                    onExtend: handleExtendTimer,
+                  ),
+                ),
                 // Control Buttons
                 Padding(
                   padding:

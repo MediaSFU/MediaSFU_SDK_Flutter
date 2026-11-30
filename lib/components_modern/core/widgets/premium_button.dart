@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/mediasfu_colors.dart';
 import '../theme/mediasfu_animations.dart';
+import '../theme/mediasfu_motion.dart';
 import '../theme/mediasfu_spacing.dart';
 import '../theme/modern_style_options.dart';
 
@@ -189,11 +190,25 @@ class PremiumButton extends StatefulWidget {
 }
 
 class _PremiumButtonState extends State<PremiumButton>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _scaleAnimation;
   bool _isPressed = false;
   bool _isHovered = false;
+  bool _isFocused = false;
+
+  /// A short pop when loading finishes, so the result registers.
+  late final AnimationController _done = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+  late final Animation<double> _doneScale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.045), weight: 35),
+    TweenSequenceItem(
+      tween: Tween<double>(begin: 1.045, end: 1).chain(CurveTween(curve: MsMotion.enter)),
+      weight: 65,
+    ),
+  ]).animate(_done);
 
   @override
   void initState() {
@@ -212,13 +227,23 @@ class _PremiumButtonState extends State<PremiumButton>
   }
 
   @override
+  void didUpdateWidget(PremiumButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isLoading && !widget.isLoading && msMotionOn(context)) {
+      _done.forward(from: 0);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
+    _done.dispose();
     super.dispose();
   }
 
   bool get _isEnabled =>
       !widget.isDisabled && !widget.isLoading && widget.onPressed != null;
+
 
   double get _height {
     if (widget.height != null) return widget.height!;
@@ -499,17 +524,33 @@ class _PremiumButtonState extends State<PremiumButton>
   Widget _buildContent() {
     final color = _isEnabled ? _textColor : _textColor.withOpacity(0.5);
 
-    if (widget.isLoading) {
-      return SizedBox(
-        width: _iconSize,
-        height: _iconSize,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          valueColor: AlwaysStoppedAnimation<Color>(color),
+    final content = _buildLabelRow(color);
+    if (!widget.isLoading) return content;
+    // The label keeps its space while the spinner shows, so the button does
+    // not change width.
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: content,
         ),
-      );
-    }
+        SizedBox(
+          width: _iconSize,
+          height: _iconSize,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
+    );
+  }
 
+  Widget _buildLabelRow(Color color) {
     final List<Widget> children = [];
 
     // Leading
@@ -554,11 +595,20 @@ class _PremiumButtonState extends State<PremiumButton>
 
   @override
   Widget build(BuildContext context) {
-    Widget button = MouseRegion(
-      onEnter: (_) => setState(() => _isHovered = true),
-      onExit: (_) => setState(() => _isHovered = false),
-      cursor:
+    Widget button = FocusableActionDetector(
+      enabled: _isEnabled,
+      mouseCursor:
           _isEnabled ? SystemMouseCursors.click : SystemMouseCursors.forbidden,
+      onShowHoverHighlight: (v) => setState(() => _isHovered = v),
+      onShowFocusHighlight: (v) => setState(() => _isFocused = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _handleTap();
+            return null;
+          },
+        ),
+      },
       child: GestureDetector(
         onTapDown: _handleTapDown,
         onTapUp: _handleTapUp,
@@ -580,6 +630,19 @@ class _PremiumButtonState extends State<PremiumButton>
               ),
             );
           },
+        ),
+      ),
+    );
+
+    button = Semantics(
+      button: true,
+      enabled: _isEnabled,
+      child: ScaleTransition(
+        scale: _doneScale,
+        child: MsFocusRing(
+          visible: _isFocused,
+          radius: _borderRadius,
+          child: button,
         ),
       ),
     );

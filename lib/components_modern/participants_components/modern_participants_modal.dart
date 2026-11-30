@@ -14,6 +14,7 @@ import 'modern_participant_list.dart'
     show ModernParticipantList, ModernParticipantListOptions;
 import '../../types/types.dart' show Participant, EventType;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_typography.dart';
@@ -149,8 +150,9 @@ class _ModernParticipantsModalState extends State<ModernParticipantsModal>
               right: positionData['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

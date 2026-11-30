@@ -4,6 +4,7 @@ import '../../components/exit_components/confirm_exit_modal.dart'
     show ConfirmExitModalOptions;
 import '../../methods/exit_methods/confirm_exit.dart' show ConfirmExitOptions;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/premium_widgets.dart';
 import '../core/theme/mediasfu_typography.dart';
@@ -137,8 +138,10 @@ class _ModernConfirmExitModalState extends State<ModernConfirmExitModal>
           child: Center(
             child: ModernPressable(
               onTap: () {}, // Prevent dismissal when tapping modal
-              child: ScaleTransition(
+              child: MsModalSurface(
                 scale: _scaleAnimation,
+                onDismiss: _handleCancel,
+                edgeLight: false,
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 360),
                   margin: const EdgeInsets.all(24),

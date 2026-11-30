@@ -15,6 +15,7 @@ import '../../methods/recording_methods/confirm_recording.dart'
 import '../../methods/recording_methods/start_recording.dart'
     show StartRecordingOptions;
 import '../core/theme/mediasfu_colors.dart';
+import '../core/theme/mediasfu_motion.dart';
 import '../core/theme/mediasfu_spacing.dart';
 import '../core/widgets/modal_header.dart';
 import '../core/widgets/modern_pressable.dart';
@@ -128,8 +129,9 @@ class _ModernRecordingModalState extends State<ModernRecordingModal>
               right: positionData['right'],
               child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: ScaleTransition(
+                child: MsModalSurface(
                   scale: _scaleAnimation,
+                  onDismiss: _handleClose,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(20),
                     child: BackdropFilter(

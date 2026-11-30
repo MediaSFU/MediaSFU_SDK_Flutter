@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../methods/breakout_rooms_methods/breakout_timer.dart'
+    show BreakoutCountdown;
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import '../../consumers/generate_page_content.dart'
     show
@@ -616,6 +618,7 @@ class Pagination extends StatelessWidget {
       bool isLocked = false;
 
       String displayLabel = page.toString();
+      bool isOwnRoom = false;
       final int mainRoomsLength = options.parameters.mainRoomsLength;
       final int targetPage = options.parameters.memberRoom;
 
@@ -634,6 +637,7 @@ class Pagination extends StatelessWidget {
           }
         } else {
           displayLabel = 'Room $roomNumber';
+          isOwnRoom = true;
         }
       } else {
         displayLabel = page.toString();
@@ -647,15 +651,23 @@ class Pagination extends StatelessWidget {
           color: isActive ? Colors.yellow : Colors.grey,
         );
       } else {
+        final label = Text(
+          displayLabel,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        );
         baseContent = Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2.0),
-          child: Text(
-            displayLabel,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          // breakout-rooms-v2: the participant's own room shows the time left on the breakout timer.
+          child: isOwnRoom
+              ? Row(mainAxisSize: MainAxisSize.min, children: [
+                  label,
+                  const SizedBox(width: 4),
+                  const BreakoutCountdown(style: TextStyle(fontSize: 13)),
+                ])
+              : label,
         );
       }
 

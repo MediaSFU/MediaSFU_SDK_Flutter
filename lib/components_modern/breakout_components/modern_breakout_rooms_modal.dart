@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import '../../components/breakout_components/breakout_rooms_modal.dart'
     show BreakoutRoomsModalOptions;
 import '../../types/modal_style_options.dart' show ModalRenderMode;
+import '../../methods/breakout_rooms_methods/breakout_timer.dart'
+    show BreakoutTimer, BreakoutValidationResult, validateBreakoutRooms;
+import '../../components/breakout_components/breakout_timer_controls.dart';
 import '../../types/types.dart' show BreakoutParticipant, Participant;
 import '../core/theme/mediasfu_colors.dart';
 import '../core/theme/mediasfu_spacing.dart';
@@ -48,6 +51,8 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
   bool _breakOutRoomEnded = false;
   bool _canStartBreakout = false;
   String _newParticipantAction = 'autoAssignNewRoom';
+  // breakout-rooms-v2: optional timer for a new start (0 = none).
+  int _durationSeconds = 0;
 
   @override
   void initState() {
@@ -204,15 +209,28 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
     _showAlert('Room added', 'success');
   }
 
-  bool _validateRooms() {
-    if (_breakoutRooms.isEmpty) return false;
-    for (final room in _breakoutRooms) {
-      if (room.isEmpty) return false;
-      final names = room.map((p) => p.name).toSet();
-      if (names.length != room.length) return false;
-      if (room.length > widget.options.parameters.itemPageLimit) return false;
-    }
-    return true;
+  // breakout-rooms-v2: the server's rules and reasons; an edit of running rooms may leave a room empty.
+  BreakoutValidationResult _roomsCheck() => validateBreakoutRooms(
+        _breakoutRooms.map((room) => room.map((p) => p.name).toList()).toList(),
+        itemPageLimit: widget.options.parameters.itemPageLimit,
+        allowEmptyRooms: _breakOutRoomStarted && !_breakOutRoomEnded,
+      );
+
+  bool _validateRooms() => _roomsCheck().ok;
+
+  void _handleExtendTimer(int addSeconds) {
+    widget.options.parameters.socket?.emitWithAck('updateBreakoutTimer', {
+      'roomName': widget.options.parameters.roomName,
+      'addSeconds': addSeconds,
+    }, ack: (response) {
+      if (response is Map && response['success'] == true) {
+        if (response['endsAt'] != null) {
+          BreakoutTimer.set(endsAt: response['endsAt'], serverNow: response['serverNow']);
+        }
+      } else {
+        _showAlert((response is Map ? response['reason'] as String? : null) ?? 'Could not change the timer', 'danger');
+      }
+    });
   }
 
   void _checkCanStartBreakout() {
@@ -229,7 +247,7 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
       setState(() => _canStartBreakout = true);
       _showAlert('Rooms saved', 'success');
     } else {
-      _showAlert('Each room needs at least one participant', 'danger');
+      _showAlert(_roomsCheck().reason ?? 'Rooms validation failed', 'danger');
     }
   }
 
@@ -245,19 +263,32 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
     final emitName = (_breakOutRoomStarted && !_breakOutRoomEnded)
         ? 'updateBreakout'
         : 'startBreakout';
-    final roomsMap = _breakoutRooms
-        .map((room) => room
-            .map((p) => {'name': p.name, 'breakRoom': p.breakRoom ?? -1})
-            .toList())
-        .toList();
+    // The room's own index (an unset breakRoom used to go out as -1, which the server refuses).
+    final roomsMap = [
+      for (var i = 0; i < _breakoutRooms.length; i++)
+        _breakoutRooms[i].map((p) => {'name': p.name, 'breakRoom': i}).toList()
+    ];
 
     widget.options.parameters.socket?.emitWithAck(emitName, {
       'breakoutRooms': roomsMap,
       'newParticipantAction': _newParticipantAction,
       'roomName': widget.options.parameters.roomName,
+      if (emitName == 'startBreakout' && _durationSeconds > 0)
+        'durationSeconds': _durationSeconds,
     }, ack: (response) {
       if (response['success'] == true) {
         _showAlert('Breakout rooms active', 'success');
+        if (emitName == 'startBreakout') {
+          // Bug 6 (v2): the broadcast that follows sees breakouts already started, so keep the display type here.
+          widget.options.parameters.updatePrevMeetingDisplayType(
+              widget.options.parameters.meetingDisplayType);
+          if (response['endsAt'] != null) {
+            BreakoutTimer.set(
+                endsAt: response['endsAt'],
+                serverNow: response['serverNow'],
+                timerSeconds: _durationSeconds);
+          }
+        }
         widget.options.parameters.updateBreakOutRoomStarted(true);
         widget.options.parameters.updateBreakOutRoomEnded(false);
         widget.options.parameters.updateMeetingDisplayType('all');
@@ -634,7 +665,7 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
                     dividerColor, isDark)),
 
           const SizedBox(height: MediasfuSpacing.lg),
-          _buildFooterButtons(primaryColor),
+          _buildFooterButtons(primaryColor, textColor),
         ],
       ),
     );
@@ -899,14 +930,25 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
     );
   }
 
-  Widget _buildFooterButtons(Color primaryColor) {
+  Widget _buildFooterButtons(Color primaryColor, Color textColor) {
     final showStart =
         (!_breakOutRoomStarted || _breakOutRoomEnded) && _canStartBreakout;
     final showUpdate =
         _breakOutRoomStarted && !_breakOutRoomEnded && _canStartBreakout;
     final showStop = _breakOutRoomStarted && !_breakOutRoomEnded;
 
-    return Row(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // breakout-rooms-v2: timer length before the start; time left and +5 min while running.
+        BreakoutTimerControls(
+          running: _breakOutRoomStarted && !_breakOutRoomEnded,
+          durationSeconds: _durationSeconds,
+          onDurationChanged: (v) => setState(() => _durationSeconds = v),
+          onExtend: _handleExtendTimer,
+          textColor: textColor,
+        ),
+        Row(
       children: [
         Expanded(
           child: OutlinedButton.icon(
@@ -965,6 +1007,8 @@ class _ModernBreakoutRoomsModalState extends State<ModernBreakoutRoomsModal>
             ),
           ),
         ],
+      ],
+        ),
       ],
     );
   }
