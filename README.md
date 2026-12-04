@@ -555,6 +555,97 @@ if (joinResult.success) {
 }
 ```
 
+### Sign-language assistant (MediaSFU Cloud)
+
+Ask for MediaSFU's sign-language assistant when you create a room. It turns the listed signers' signing into captions
+(and into speech with `voice: true`), and its avatar can sign what is spoken. It is paid per started minute from the
+account's sign credit, so create these rooms from your server or a trusted backend with the account API key.
+
+```dart
+final created = await createRoomOnMediaSFU(
+  CreateMediaSFUOptions(
+    apiUserName: 'your-api-username',
+    apiKey: 'your-64-character-api-key',
+    payload: CreateMediaSFURoomOptions(
+      action: 'create',
+      duration: 60,
+      capacity: 10,
+      userName: 'host01',
+      // const SignAssistOptions() alone reads the host's signing with the avatar on.
+      signAssist: const SignAssistOptions(signers: ['host01'], avatar: true, required: false),
+    ),
+  ),
+);
+
+final data = created.data;
+if (data is CreateJoinRoomError) {
+  debugPrint('${data.code}: ${data.error}'); // for example SIGN_CREDITS_REQUIRED (HTTP 402)
+} else if (data is CreateJoinRoomResponse) {
+  debugPrint('Assistant: ${data.signAssist?.state}'); // joining or joined; refused (with a reason) when required is false
+}
+
+// Later: state, minutes and charge so far, and a caption stream for your own player; or stop it early.
+final options = SignAssistOnMediaSFUOptions(roomName: 'your-room-name', apiUserName: 'your-api-username', apiKey: 'your-64-character-api-key');
+final status = await getSignAssistOnMediaSFU(options);
+await stopSignAssistOnMediaSFU(options);
+```
+
+- `signers`: up to 4 participant names (2-10 letters or digits) whose signing is read. Default: the creating `userName`.
+  An empty list with the avatar on is avatar-only.
+- `required` (default `true`) refuses the whole create when the assistant cannot come (`SIGN_CREDITS_REQUIRED`,
+  `SIGN_ASSIST_NOT_ENABLED`, `SIGN_ASSIST_UNAVAILABLE`, ...). With `false` the room opens without it.
+- A refused create or join now also carries the server's `code` and the HTTP `status` on `CreateJoinRoomError`.
+
+#### Send fields this SDK does not type yet, and read the whole reply
+
+When MediaSFU adds a room field, you can use it the day it ships, with no SDK update: put it in `extra`, and read new
+reply fields from `raw`. The server still checks every field, so `extra` is no way around a rule.
+
+```dart
+final created = await createRoomOnMediaSFU(
+  CreateMediaSFUOptions(
+    apiUserName: 'your-api-username',
+    apiKey: 'your-64-character-api-key',
+    payload: CreateMediaSFURoomOptions(
+      action: 'create',
+      duration: 60,
+      capacity: 10,
+      userName: 'host01',
+      signAssist: const SignAssistOptions(signers: ['host01'], avatar: true),
+      extra: {'someNewField': true}, // sent as is beside the typed fields
+    ),
+  ),
+);
+
+if (!created.success) {
+  final error = created.data as CreateJoinRoomError;
+  debugPrint('${error.code} ${error.status} ${created.raw}'); // code, HTTP status, the whole reply
+} else {
+  debugPrint('${created.raw?['someNewReplyField']}'); // any reply field, typed or not
+}
+
+final joined = await joinRoomOnMediaSFU(
+  JoinMediaSFUOptions(
+    apiUserName: 'your-api-username',
+    apiKey: 'your-64-character-api-key',
+    payload: JoinMediaSFURoomOptions(
+      action: 'join',
+      meetingID: 'your-room-name',
+      userName: 'guest1',
+      extra: {'someNewField': 1},
+    ),
+  ),
+);
+debugPrint('${joined.raw}'); // also on a refusal
+```
+
+- `extra` on `CreateMediaSFURoomOptions`, `JoinMediaSFURoomOptions` and `SignAssistOnMediaSFUOptions` (sent as the
+  body of a stop): each field is sent unless a typed field already sets it. `action`, `userName`, `meetingID` and the
+  credentials can never be set from `extra`. `fromMap` keeps fields it does not know in `extra`, so none are dropped.
+- `raw` on `CreateJoinRoomResult` and `SignAssistOnMediaSFUResult`: the server's JSON reply as received, on success and
+  on refusal. Null when the request never reached MediaSFU or the reply was not JSON.
+- Prices and quality are not SDK options, in `extra` or anywhere else: MediaSFU sets them on the server.
+
 ## Self-Hosted MediaSFU Open
 
 **MediaSFU Open is a media server that you deploy and operate yourself.** Start

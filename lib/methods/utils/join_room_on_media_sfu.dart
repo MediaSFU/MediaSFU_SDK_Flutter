@@ -117,6 +117,9 @@ Future<CreateJoinRoomResult> joinRoomOnMediaSFU(
       body: jsonEncode(payloadJson),
     );
 
+    // The server's whole reply, decoded on its own so `raw` stays as received (mediasfu-request-extra-v1).
+    final raw = decodeMediaSfuJsonObject(response.body);
+
     // Handle response
     if (response.statusCode == 200 || response.statusCode == 201) {
       final data = decodeMediaSfuJsonObject(response.body);
@@ -126,6 +129,7 @@ Future<CreateJoinRoomResult> joinRoomOnMediaSFU(
             error: mediaSfuResponseError(response, action: 'join the room'),
           ),
           success: false,
+          raw: raw,
         );
       }
       // wait-room-api-v1: the room has a waiting room; wait here until the host decides, then continue the normal join.
@@ -142,6 +146,7 @@ Future<CreateJoinRoomResult> joinRoomOnMediaSFU(
           return CreateJoinRoomResult(
             data: CreateJoinRoomError(error: admission.error ?? waitingRoomDeclinedMessage),
             success: false,
+            raw: raw,
           );
         }
         data['roomName'] = admission.roomName;
@@ -162,6 +167,7 @@ Future<CreateJoinRoomResult> joinRoomOnMediaSFU(
       return CreateJoinRoomResult(
         data: joined,
         success: true,
+        raw: raw,
       );
     } else {
       final errorData = decodeMediaSfuJsonObject(response.body);
@@ -179,18 +185,20 @@ Future<CreateJoinRoomResult> joinRoomOnMediaSFU(
             success: true,
           ),
           success: true,
+          raw: raw,
         );
       }
+      final fallback = mediaSfuResponseError(response, action: 'join the room');
       return CreateJoinRoomResult(
         data: errorData != null
-            ? CreateJoinRoomError.fromJson(errorData)
-            : CreateJoinRoomError(
-                error: mediaSfuResponseError(
-                  response,
-                  action: 'join the room',
-                ),
-              ),
+            ? CreateJoinRoomError.fromJson(
+                errorData,
+                status: response.statusCode,
+                fallbackError: fallback,
+              )
+            : CreateJoinRoomError(error: fallback, status: response.statusCode),
         success: false,
+        raw: raw,
       );
     }
   } catch (error) {

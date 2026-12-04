@@ -97,7 +97,7 @@ export 'package:mediasfu_sdk/methods/utils/generate_random_polls.dart'
 export 'package:mediasfu_sdk/methods/utils/check_limits_and_make_request.dart'
     show checkLimitsAndMakeRequest;
 export 'package:mediasfu_sdk/methods/utils/join_room_on_media_sfu.dart'
-    show joinRoomOnMediaSFU;
+    show joinRoomOnMediaSFU, JoinMediaSFUOptions;
 export 'package:mediasfu_sdk/methods/utils/rejoin_credential_store.dart'
     show StoredRejoinCredential, rememberRejoinCredential, readRejoinCredential, forgetRejoinCredential;
 export 'package:mediasfu_sdk/methods/utils/wait_for_room_admission.dart'
@@ -105,7 +105,12 @@ export 'package:mediasfu_sdk/methods/utils/wait_for_room_admission.dart'
         addWaitingRoomListener, removeWaitingRoomListener, cancelWaitingRoom,
         waitingRoomMessage, waitingRoomDeclinedMessage;
 export 'package:mediasfu_sdk/methods/utils/create_room_on_media_sfu.dart'
-    show createRoomOnMediaSFU;
+    show createRoomOnMediaSFU, CreateMediaSFUOptions;
+export 'package:mediasfu_sdk/methods/utils/sign_assist_on_media_sfu.dart'
+    show getSignAssistOnMediaSFU, stopSignAssistOnMediaSFU, resolveSignAssistApi,
+        SignAssistOnMediaSFUOptions, SignAssistOnMediaSFUResult;
+export 'package:mediasfu_sdk/methods/utils/media_sfu_request.dart'
+    show withMediaSfuExtra, mediaSfuExtraFrom, mediaSfuProtectedRequestKeys;
 
 // Platform feature support utility
 export 'package:mediasfu_sdk/methods/utils/platform_feature_support.dart'

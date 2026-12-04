@@ -66,6 +66,19 @@ typedef CreateRoomOnMediaSFUType =
 /// } else {
 ///   print('Failed to create room: ${result.data.error}');
 /// }
+///
+/// // With the sign-language assistant (MediaSFU Cloud, paid from sign credit):
+/// final signed = await createRoomOnMediaSFU(CreateMediaSFUOptions(
+///   payload: CreateMediaSFURoomOptions(
+///     action: 'create', duration: 60, capacity: 10, userName: 'host01',
+///     signAssist: const SignAssistOptions(avatar: true, required: false),
+///   ),
+///   apiUserName: 'apiUser123',
+///   apiKey: '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+/// ));
+/// final data = signed.data;
+/// if (data is CreateJoinRoomError) print(data.code); // e.g. SIGN_CREDITS_REQUIRED (HTTP 402)
+/// if (data is CreateJoinRoomResponse) print(data.signAssist?.state); // joining, joined or refused
 /// ```
 
 Future<CreateJoinRoomResult> createRoomOnMediaSFU(
@@ -174,6 +187,9 @@ Future<CreateJoinRoomResult> createRoomOnMediaSFU(
       body: jsonEncode(payloadJson),
     );
 
+    // The server's whole reply, decoded on its own so `raw` stays as received (mediasfu-request-extra-v1).
+    final raw = decodeMediaSfuJsonObject(response.body);
+
     // Handle response
     if (response.statusCode == 200 || response.statusCode == 201) {
       final data = decodeMediaSfuJsonObject(response.body);
@@ -184,6 +200,7 @@ Future<CreateJoinRoomResult> createRoomOnMediaSFU(
             error: mediaSfuResponseError(response, action: 'create the room'),
           ),
           success: false,
+          raw: raw,
         );
       }
 
@@ -207,6 +224,7 @@ Future<CreateJoinRoomResult> createRoomOnMediaSFU(
       return CreateJoinRoomResult(
         data: created,
         success: true,
+        raw: raw,
       );
     } else {
       final errorData = decodeMediaSfuJsonObject(response.body);
@@ -219,16 +237,18 @@ Future<CreateJoinRoomResult> createRoomOnMediaSFU(
         // Ignore errors
       }
 
+      // The server's own message and code (for example 402 SIGN_CREDITS_REQUIRED) reach the app.
+      final fallback = mediaSfuResponseError(response, action: 'create the room');
       return CreateJoinRoomResult(
         data: errorData != null
-            ? CreateJoinRoomError.fromJson(errorData)
-            : CreateJoinRoomError(
-                error: mediaSfuResponseError(
-                  response,
-                  action: 'create the room',
-                ),
-              ),
+            ? CreateJoinRoomError.fromJson(
+                errorData,
+                status: response.statusCode,
+                fallbackError: fallback,
+              )
+            : CreateJoinRoomError(error: fallback, status: response.statusCode),
         success: false,
+        raw: raw,
       );
     }
   } catch (error) {

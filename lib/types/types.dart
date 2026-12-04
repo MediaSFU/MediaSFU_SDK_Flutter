@@ -4,6 +4,8 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as flutter_webrtc;
 
 import 'package:mediasfu_mediasoup_client/mediasfu_mediasoup_client.dart';
 import '../producers/socket_receive_methods/room_record_params.dart';
+import '../methods/utils/sign_assist_types.dart' show SignAssistOptions;
+import '../methods/utils/media_sfu_request.dart' show withMediaSfuExtra, mediaSfuExtraFrom;
 import 'package:socket_io_client/socket_io_client.dart';
 
 export '../consumers/socket_receive_methods/join_consume_room.dart';
@@ -2143,6 +2145,15 @@ class CreateMediaSFURoomOptions {
   bool? regionStrict;
   /// Turn the room's waiting room on: participants wait until the host admits them.
   bool? waitRoom;
+  /// Ask for the sign-language assistant (MediaSFU Cloud, production API key). `const SignAssistOptions()` reads the
+  /// creating user's signing. Billed per started minute from the account's sign credit only. Without enough credit the
+  /// create is refused (`CreateJoinRoomError.code` 'SIGN_CREDITS_REQUIRED') unless `required: false`, in which case
+  /// the room opens and `CreateJoinRoomResponse.signAssist.state` is 'refused' with the reason.
+  SignAssistOptions? signAssist;
+
+  /// Fields to send beside the typed ones, for server fields this SDK does not type yet. A typed field that is set
+  /// wins; `action`, `userName`, `meetingID` and the credentials can never be set here. The server validates them.
+  Map<String, dynamic>? extra;
 
   CreateMediaSFURoomOptions({
     this.backendAudioDenoise,
@@ -2171,11 +2182,21 @@ class CreateMediaSFURoomOptions {
     this.region,
     this.regionStrict,
     this.waitRoom,
+    this.signAssist,
+    this.extra,
   });
+
+  static const Set<String> _knownKeys = {
+    'backendAudioDenoise', 'action', 'duration', 'capacity', 'userName', 'scheduledDate', 'secureCode',
+    'eventType', 'meetingRoomParams', 'recordingParams', 'recordOnly', 'safeRoom', 'autoStartSafeRoom',
+    'safeRoomAction', 'dataBuffer', 'bufferType', 'supportSIP', 'directionSIP', 'preferPCMA', 'supportTranslation',
+    'translationConfigNickName', 'supportFlexRoom', 'supportMaxRoom', 'region', 'regionStrict', 'waitRoom',
+    'signAssist',
+  };
 
   // Convert CreateMediaSFURoomOptions to a Map
   Map<String, dynamic> toMap() {
-    return {
+    return withMediaSfuExtra({
       if (backendAudioDenoise != null)
         'backendAudioDenoise': backendAudioDenoise,
       'action': action,
@@ -2203,7 +2224,8 @@ class CreateMediaSFURoomOptions {
       if (region != null) 'region': region,
       if (regionStrict != null) 'regionStrict': regionStrict,
       if (waitRoom != null) 'waitRoom': waitRoom,
-    };
+      if (signAssist != null) 'signAssist': signAssist!.toJsonValue(),
+    }, extra);
   }
 
   // Factory constructor to create an instance from a Map
@@ -2261,6 +2283,8 @@ class CreateMediaSFURoomOptions {
       region: map['region'] as String?,
       regionStrict: map['regionStrict'] as bool?,
       waitRoom: map['waitRoom'] as bool?,
+      signAssist: SignAssistOptions.fromJsonValue(map['signAssist']),
+      extra: mediaSfuExtraFrom(map, _knownKeys),
     );
   }
 }
@@ -2270,19 +2294,23 @@ class JoinMediaSFURoomOptions {
   final String meetingID; // The meeting ID
   final String userName; // Username of the room host
 
+  /// Fields to send beside the typed ones (see [CreateMediaSFURoomOptions.extra]).
+  final Map<String, dynamic>? extra;
+
   JoinMediaSFURoomOptions({
     required this.action,
     required this.meetingID,
     required this.userName,
+    this.extra,
   });
 
   // Convert JoinMediaSFURoomOptions to a Map
   Map<String, dynamic> toMap() {
-    return {
+    return withMediaSfuExtra({
       'action': action,
       'meetingID': meetingID,
       'userName': userName,
-    };
+    }, extra);
   }
 
   // Factory constructor to create an instance from a Map
@@ -2291,6 +2319,7 @@ class JoinMediaSFURoomOptions {
       action: map['action'] as String,
       meetingID: map['meetingID'] as String,
       userName: map['userName'] as String,
+      extra: mediaSfuExtraFrom(map, const {'action', 'meetingID', 'userName'}),
     );
   }
 }
