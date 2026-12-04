@@ -374,7 +374,7 @@ import '../../producers/socket_receive_methods/disconnect_user_self.dart'
 import '../../producers/socket_receive_methods/receive_message.dart'
     show receiveMessage, ReceiveMessageOptions;
 import '../../producers/socket_receive_methods/meeting_time_remaining.dart'
-    show meetingTimeRemaining, MeetingTimeRemainingOptions;
+    show meetingTimeRemaining, meetingTimeRemainingOptionsFromEvent;
 import '../../producers/socket_receive_methods/meeting_still_there.dart'
     show meetingStillThere, MeetingStillThereOptions;
 import '../../producers/socket_receive_methods/start_records.dart'
@@ -9046,11 +9046,8 @@ class _ModernMediasfuGenericState extends State<ModernMediasfuGeneric> {
             // Handle 'meetingTimeRemaining' event
             try {
               await meetingTimeRemaining(
-                options: MeetingTimeRemainingOptions(
-                  timeRemaining: data['timeRemaining'],
-                  eventType: eventType.value,
-                  showAlert: showAlert,
-                ),
+                options: meetingTimeRemainingOptionsFromEvent(data,
+                    eventType: eventType.value, showAlert: showAlert),
               );
             } catch (error) {
               if (kDebugMode) {

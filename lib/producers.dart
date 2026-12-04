@@ -34,7 +34,12 @@ export 'package:mediasfu_sdk/producers/socket_receive_methods/disconnect_user_se
 export 'package:mediasfu_sdk/producers/socket_receive_methods/receive_message.dart'
     show receiveMessage;
 export 'package:mediasfu_sdk/producers/socket_receive_methods/meeting_time_remaining.dart'
-    show meetingTimeRemaining;
+    show
+        meetingTimeRemaining,
+        meetingTimeRemainingOptionsFromEvent,
+        medialessWarningMessage,
+        formatMeetingTimeRemaining,
+        medialessOccupiedReason;
 export 'package:mediasfu_sdk/producers/socket_receive_methods/meeting_still_there.dart'
     show meetingStillThere;
 export 'package:mediasfu_sdk/producers/socket_receive_methods/start_records.dart'
